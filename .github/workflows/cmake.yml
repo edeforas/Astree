@@ -19,13 +19,13 @@ jobs:
         include:
           - os: ubuntu-latest
             artifact_name: Astree-linux
-            artifact_path: build/gui/Astree
+            artifact_path: Astree
           - os: windows-latest
             artifact_name: Astree-windows
-            artifact_path: build/gui/Release/Astree.exe
+            artifact_path: Astree.exe
           - os: macos-latest
             artifact_name: Astree-macos
-            artifact_path: build/gui/Astree
+            artifact_path: Astree
     runs-on: ${{ matrix.os }}
 
     steps:
