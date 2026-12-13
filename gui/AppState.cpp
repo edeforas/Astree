@@ -2,6 +2,16 @@
 // please see LICENSE.txt for more details and licensing issues
 // copyright Etienne de Foras (the author) mailto: etienne.deforas@gmail.com
 
+#ifdef _WIN32
+#define NOMINMAX
+#include <Windows.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
+#elif defined(__linux__)
+#include <limits.h>
+#include <unistd.h>
+#endif
+
 #include "App.h"
 
 #include "DeviceIo.h"
@@ -12,16 +22,54 @@
 #include <GLFW/glfw3.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <iomanip>
 #include <memory>
 #include <sstream>
 #include <system_error>
+#include <vector>
 
 namespace astree_imgui_app
 {
+namespace
+{
+fs::path executableDirectory()
+{
+#ifdef _WIN32
+    std::vector<wchar_t> buffer(32768);
+    const DWORD length = GetModuleFileNameW(nullptr, buffer.data(),
+        static_cast<DWORD>(buffer.size()));
+    if (length == 0 || length >= static_cast<DWORD>(buffer.size()))
+        return {};
+    return fs::path(std::wstring(buffer.data(), length)).parent_path();
+#elif defined(__APPLE__)
+    std::uint32_t pathSize = 0;
+    _NSGetExecutablePath(nullptr, &pathSize);
+    if (pathSize == 0)
+        return {};
+    std::vector<char> buffer(pathSize);
+    if (_NSGetExecutablePath(buffer.data(), &pathSize) != 0)
+        return {};
+    std::error_code error;
+    const fs::path executablePath = fs::canonical(buffer.data(), error);
+    return (error ? fs::path(buffer.data()) : executablePath).parent_path();
+#elif defined(__linux__)
+    std::array<char, PATH_MAX> buffer = {};
+    const ssize_t length = readlink("/proc/self/exe", buffer.data(), buffer.size());
+    if (length <= 0 || static_cast<std::size_t>(length) >= buffer.size())
+        return {};
+    return fs::path(std::string(buffer.data(), static_cast<std::size_t>(length)))
+        .parent_path();
+#else
+    return {};
+#endif
+}
+}
+
 std::string optimizerKey(int row, const char* field)
 {
     return "optimizer." + std::to_string(row) + "." + field;
@@ -203,7 +251,20 @@ void syncUiFromDevice(App& app)
 void loadGlassCatalogs(App& app)
 {
     std::error_code error;
-    const fs::path catalogPath(ASTREE_GLASS_DIR);
+    fs::path catalogPath = ASTREE_GLASS_DIR;
+    const fs::path executablePath = executableDirectory();
+    if (!executablePath.empty())
+    {
+        const fs::path packagedCatalogPath = executablePath / "glass";
+        if (fs::is_directory(packagedCatalogPath, error))
+            catalogPath = packagedCatalogPath;
+        else if (error)
+        {
+            app.status = "Unable to locate packaged glass catalogs: " + error.message();
+            return;
+        }
+    }
+
     if (!fs::exists(catalogPath, error))
     {
         app.status = "Glass catalog directory is missing: " + catalogPath.string();

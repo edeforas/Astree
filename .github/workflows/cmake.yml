@@ -63,10 +63,17 @@ jobs:
       # See https://cmake.org/cmake/help/latest/manual/ctest.1.html for more detail
       run: ctest -C ${{env.BUILD_TYPE}}
 
+    - name: Stage application and data
+      shell: bash
+      run: |
+        mkdir -p artifact
+        cp "${{ matrix.artifact_path }}" artifact/
+        cp -R glass samples artifact/
+
     - name: Upload application
       uses: actions/upload-artifact@v4
       with:
         name: ${{ matrix.artifact_name }}
-        path: ${{ matrix.artifact_path }}
+        path: artifact/
         if-no-files-found: error
 
