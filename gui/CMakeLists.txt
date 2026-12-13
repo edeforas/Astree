@@ -63,6 +63,10 @@ if(WIN32)
 else()
     add_executable(Astree ${ASTREE_GUI_SOURCES})
 endif()
+set_target_properties(Astree PROPERTIES
+    OUTPUT_NAME_DEBUG Astree_debug
+    RUNTIME_OUTPUT_DIRECTORY "$<1:${PROJECT_SOURCE_DIR}>"
+)
 target_include_directories(Astree PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(Astree PRIVATE libAstree astree_imgui)
 if(WIN32)
